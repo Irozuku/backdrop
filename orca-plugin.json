@@ -1,0 +1,138 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "backdrop",
+  "name": "Backdrop",
+  "version": "0.1.0",
+  "description": "Puts an image of your choice behind Orca's terminals and agent chats, under a tint that follows the light or dark theme.",
+  "author": {
+    "name": "Irozuku",
+    "url": "https://github.com/Irozuku"
+  },
+  "repository": "https://github.com/Irozuku/backdrop",
+  "homepage": "https://github.com/Irozuku/backdrop",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "cover": {
+    "path": "media/cover.jpg",
+    "alt": "Orca with an abstract wave image showing through a tinted terminal, next to the Backdrop panel"
+  },
+  "screenshots": [
+    {
+      "path": "media/screenshot-dark.png",
+      "alt": "Orca in its dark theme with a chosen photo behind the terminal and the Backdrop panel open in the right sidebar",
+      "caption": "Backdrop Dark with a chosen image",
+      "theme": "dark"
+    },
+    {
+      "path": "media/screenshot-light.png",
+      "alt": "Orca in its light theme with the same photo veiled in white behind the terminal",
+      "caption": "Backdrop Light: the tint follows the theme",
+      "theme": "light"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "id": "backdrop-dark",
+        "title": "Backdrop Dark",
+        "path": "themes/backdrop-dark.json"
+      },
+      {
+        "id": "backdrop-light",
+        "title": "Backdrop Light",
+        "path": "themes/backdrop-light.json"
+      }
+    ],
+    "panels": [
+      {
+        "id": "backdrop",
+        "title": "Backdrop",
+        "icon": "layers",
+        "entry": "panel/index.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "choose-image",
+        "title": "Backdrop: Choose Image"
+      },
+      {
+        "id": "toggle",
+        "title": "Backdrop: Toggle Background Image"
+      },
+      {
+        "id": "reset",
+        "title": "Backdrop: Reset"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "backdrop",
+        "text": "Backdrop",
+        "icon": "layers",
+        "tooltip": "Backdrop: show or hide the background image",
+        "command": "toggle"
+      }
+    ],
+    "settings": [
+      {
+        "key": "enabled",
+        "title": "Show the background image",
+        "description": "Turns the image on or off in the Backdrop Dark and Backdrop Light themes.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "opacity",
+        "title": "Image opacity",
+        "description": "How strongly the image shows through the theme's tint, from 0.05 (almost hidden) to 1 (no tint).",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.05,
+        "maximum": 1
+      },
+      {
+        "key": "blur",
+        "title": "Blur",
+        "description": "Softens the image so text over it stays easy to read.",
+        "type": "integer",
+        "default": 0,
+        "enum": [0, 4, 12, 24, 48],
+        "enumLabels": ["None", "Soft", "Medium", "Strong", "Heavy"]
+      },
+      {
+        "key": "fit",
+        "title": "Fit",
+        "description": "Cover fills the window, Contain shows the whole image, Tile repeats it.",
+        "type": "string",
+        "default": "cover",
+        "enum": ["cover", "contain", "tile"],
+        "enumLabels": ["Cover", "Contain", "Tile"]
+      },
+      {
+        "key": "position",
+        "title": "Position",
+        "description": "Which part of the image stays in view when it is cropped.",
+        "type": "string",
+        "default": "center",
+        "enum": ["center", "top", "bottom", "left", "right"],
+        "enumLabels": ["Center", "Top", "Bottom", "Left", "Right"]
+      }
+    ]
+  }
+}
