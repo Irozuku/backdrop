@@ -28,6 +28,8 @@ stays readable.
 3. In **Settings → Terminal**, set **Background opacity** below 100%. Around 70 to 85% shows the
    image and keeps terminal text crisp.
 4. Open the **Backdrop** panel and press **Choose image**, or drop an image file on the panel.
+5. Press **Ctrl+Shift+R** (Force Reload, **Cmd+Shift+R** on macOS) once so Orca repaints with the
+   new image. Do the same after you change the blur level or reset.
 
 The panel reads PNG, JPEG, WebP, GIF, BMP and AVIF files. It resizes the image to at most 2560
 pixels on its long side, prepares one copy for each blur level and saves them as WebP files of at
@@ -39,11 +41,13 @@ most 2 MB, the limit Orca sets for theme backgrounds.
 | ------------------------------------ | ------------------------------------------------------------------------------------- |
 | `Backdrop: Choose Image`             | Opens the Backdrop panel, where **Choose image** opens your system's file picker.     |
 | `Backdrop: Toggle Background Image`  | Turns the image on or off. The **Backdrop** item in the status bar does the same.     |
-| `Backdrop: Reset`                    | Forgets your image and puts every setting back to its default.                       |
+| `Backdrop: Reset`                    | Forgets your image and puts every setting back to its default.                        |
 
 ## Settings
 
-Change these in the Backdrop panel or under Backdrop in Orca's **Settings → Plugins**.
+Change these in the Backdrop panel or on Backdrop's page in Orca's **Settings → Plugins**.
+Opacity, fit, position and the on and off switch apply right away; a new blur level needs a Force
+Reload, like a new image.
 
 | Setting                   | Values                                       | Default |
 | ------------------------- | -------------------------------------------- | ------- |
@@ -85,7 +89,10 @@ image behind the interface is an app theme's `background`, so Backdrop is built 
   **Background opacity** is below 100%. Sidebars, editors, tab bars and settings pages stay
   opaque. This is Orca's own rule for theme backgrounds and keeps them readable.
 - **Orca never blurs theme backgrounds**, so Backdrop bakes the blur into the image when you
-  pick it: the five blur levels are five prepared files, and switching levels is instant.
+  pick it: the five blur levels are five prepared files.
+- **A new image needs a window reload.** Orca serves a theme's image at a fixed address, and the
+  window keeps the picture it already loaded. After you choose an image, change the blur level or
+  reset, press **Ctrl+Shift+R** (Force Reload) once. Backdrop cannot reload the window itself.
 - **You need the Backdrop themes selected.** A plugin cannot add an image to another theme, and
   Orca refuses background images in themes a plugin publishes at runtime.
 - **Running from a Git clone**, changing settings edits the two theme files in your working tree.
