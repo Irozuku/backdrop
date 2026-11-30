@@ -385,9 +385,9 @@ function openPanelWithCli(root: string): () => Promise<boolean> {
     }
     return new Promise((done) => {
       execFile(
-        'orca',
+        process.platform === 'win32' ? 'orca.exe' : 'orca',
         ['plugin', 'open', key, '--panel', 'backdrop', '--json'],
-        { timeout: 15_000, windowsHide: true, shell: process.platform === 'win32' },
+        { timeout: 15_000, windowsHide: true },
         (error) => done(!error)
       )
     })
