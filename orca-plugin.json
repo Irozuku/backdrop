@@ -15,18 +15,18 @@
   "icon": "media/icon.png",
   "cover": {
     "path": "media/cover.jpg",
-    "alt": "Orca with an abstract wave image showing through a tinted terminal, next to the Backdrop panel"
+    "alt": "The Backdrop title over a dusk mountain image, above Orca showing that image through a tinted terminal next to the Backdrop panel"
   },
   "screenshots": [
     {
       "path": "media/screenshot-dark.png",
-      "alt": "Orca in its dark theme with a chosen photo behind the terminal and the Backdrop panel open in the right sidebar",
+      "alt": "Orca in its dark theme with a chosen mountain image behind the terminal and the Backdrop panel open in the right sidebar",
       "caption": "Backdrop Dark with a chosen image",
       "theme": "dark"
     },
     {
       "path": "media/screenshot-light.png",
-      "alt": "Orca in its light theme with the same photo veiled in white behind the terminal",
+      "alt": "Orca in its light theme with the same mountain image veiled in white behind the terminal",
       "caption": "Backdrop Light: the tint follows the theme",
       "theme": "light"
     }
