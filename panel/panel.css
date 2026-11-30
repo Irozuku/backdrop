@@ -236,7 +236,6 @@ input[type='checkbox'] {
   border-radius: 999px;
   background: var(--orca-input);
   cursor: pointer;
-  transition: background 120ms ease;
 }
 
 input[type='checkbox']::after {
@@ -320,4 +319,8 @@ select {
 .help strong {
   color: var(--orca-foreground);
   font-weight: 600;
+}
+
+.help .help-note {
+  margin-bottom: 8px;
 }

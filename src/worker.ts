@@ -355,7 +355,7 @@ export function startBackdrop(orca: OrcaWorkerApi, options: BackdropOptions): vo
       return READ_ONLY_MESSAGE
     }
     await reset()
-    return 'Backdrop reset to its built-in image and default settings.'
+    return 'Backdrop reset to its built-in image and default settings. Press Ctrl+Shift+R (Force Reload) once so Orca repaints it.'
   })
 
   orca.settings.onDidChange(() => {

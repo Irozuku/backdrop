@@ -16,6 +16,8 @@ const POSITIONS = [
 ] as const
 const DEFAULT_IMAGE_URL = new URL('../images/default.webp', document.baseURI).href
 const DEFAULT_IMAGE_SIZE = { width: 2560, height: 1600 }
+const RELOAD_KEYS = /Mac/i.test(navigator.platform) ? 'Cmd+Shift+R' : 'Ctrl+Shift+R'
+const REPAINT_HINT = `Press ${RELOAD_KEYS} (Force Reload) once so Orca repaints the new image.`
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -179,7 +181,7 @@ async function upload(file: File): Promise<void> {
     const next = await orca.plugin.request('upload.commit', { uploadId: begin.uploadId }, { timeoutMs: 60_000 })
     busy = false
     render(next)
-    setStatus(next.settings.enabled ? 'Done. The image is now your background.' : 'Saved. Turn on Show the image to see it.')
+    setStatus(next.settings.enabled ? `Saved. ${REPAINT_HINT}` : 'Saved. Turn on Show the image to see it.')
   } catch (error) {
     busy = false
     if (state) {
@@ -215,7 +217,7 @@ resetButton.addEventListener('click', async () => {
   }
   try {
     render(await orca.plugin.request('backdrop.reset'))
-    setStatus('Back to the built-in image and default settings.')
+    setStatus(`Back to the built-in image and default settings. ${REPAINT_HINT}`)
   } catch (error) {
     setStatus(describeError(error), true)
   }
@@ -234,8 +236,11 @@ opacityInput.addEventListener('change', () => {
   void saveSetting('opacity', Number(opacityInput.value) / 100)
 })
 
-blurSelect.addEventListener('change', () => {
-  void saveSetting('blur', Number(blurSelect.value))
+blurSelect.addEventListener('change', async () => {
+  await saveSetting('blur', Number(blurSelect.value))
+  if (!statusLine.classList.contains('error')) {
+    setStatus(`Blur saved. ${REPAINT_HINT}`)
+  }
 })
 
 positionSelect.addEventListener('change', () => {
