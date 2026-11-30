@@ -40,6 +40,7 @@ const IMAGE_KEY = 'image'
 const CHUNK_SIZE = 45_000
 const MAX_THUMBNAIL_BYTES = 96 * 1024
 const UPLOAD_TTL_MS = 5 * 60 * 1000
+const SETTINGS_SETTLE_MS = 300
 const EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
   'image/png': 'png',
@@ -98,8 +99,10 @@ function validParts(parts: unknown): parts is UploadPart[] {
   return names.has('0') && names.has('thumb')
 }
 
-export function startBackdrop(orca: OrcaWorkerApi, options: BackdropOptions): void {
+export function startBackdrop(orca: OrcaWorkerApi, options: BackdropOptions): { dispose(): void } {
   const { root, writable } = options
+  let disposed = false
+  let settleTimer: ReturnType<typeof setTimeout> | null = null
   const stateDir = join(root, ...STATE_DIR.split('/'))
   const uploads = new Map<string, Upload>()
   let queue: Promise<unknown> = Promise.resolve()
@@ -171,6 +174,9 @@ export function startBackdrop(orca: OrcaWorkerApi, options: BackdropOptions): vo
   }
 
   async function syncNow(): Promise<BackdropState> {
+    if (disposed) {
+      fail('unavailable', 'Backdrop is stopping.')
+    }
     const settings = normalizeSettings(await orca.settings.get())
     const image = await loadImage()
     const applied = imagePathFor(settings, image)
@@ -241,6 +247,21 @@ export function startBackdrop(orca: OrcaWorkerApi, options: BackdropOptions): vo
   orca.panels.handle('state.get', () => sync())
 
   orca.panels.handle('backdrop.reset', () => reset())
+
+  orca.panels.handle('settings.apply', async (input) => {
+    requireWritable()
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+      fail('invalid_params', 'Settings must be an object.')
+    }
+    const current = normalizeSettings(await orca.settings.get())
+    const next = normalizeSettings({ ...current, ...input })
+    for (const key of Object.keys(next) as (keyof BackdropSettings)[]) {
+      if (next[key] !== current[key]) {
+        await orca.settings.set(key, next[key])
+      }
+    }
+    return sync()
+  })
 
   orca.panels.handle('upload.begin', (input) => {
     requireWritable()
@@ -359,10 +380,26 @@ export function startBackdrop(orca: OrcaWorkerApi, options: BackdropOptions): vo
   })
 
   orca.settings.onDidChange(() => {
-    void sync()
+    if (settleTimer) {
+      clearTimeout(settleTimer)
+    }
+    settleTimer = setTimeout(() => {
+      settleTimer = null
+      void sync()
+    }, SETTINGS_SETTLE_MS)
   })
 
   void sync()
+
+  return {
+    dispose() {
+      disposed = true
+      if (settleTimer) {
+        clearTimeout(settleTimer)
+        settleTimer = null
+      }
+    }
+  }
 }
 
 function pluginRoot(): string {
@@ -394,11 +431,18 @@ function openPanelWithCli(root: string): () => Promise<boolean> {
   }
 }
 
+let running: { dispose(): void } | null = null
+
 export default function activate(orca: OrcaWorkerApi): void {
   const root = pluginRoot()
-  startBackdrop(orca, {
+  running = startBackdrop(orca, {
     root,
     writable: !isInstalledCopy(root, process.env.ORCA_USER_DATA_PATH),
     openPanel: openPanelWithCli(root)
   })
+}
+
+export function deactivate(): void {
+  running?.dispose()
+  running = null
 }

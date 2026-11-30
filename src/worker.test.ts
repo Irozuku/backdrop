@@ -12,10 +12,11 @@ async function setup(writable = true) {
   const root = await mkdtemp(join(tmpdir(), 'backdrop-test-'))
   const host = mockHost({ settings: {} })
   let opened = 0
+  let running: { dispose(): void } | null = null
   const worker = await mountWorker(
     {
-      default: (orca: OrcaWorkerApi) =>
-        startBackdrop(orca, {
+      default: (orca: OrcaWorkerApi) => {
+        running = startBackdrop(orca, {
           root,
           writable,
           openPanel: async () => {
@@ -23,6 +24,8 @@ async function setup(writable = true) {
             return true
           }
         })
+      },
+      deactivate: () => running?.dispose()
     },
     { host }
   )
@@ -104,6 +107,27 @@ test('reset forgets the image and the settings', async () => {
   await done()
 })
 
+test('apply saves every changed setting and updates both themes', async () => {
+  const { host, worker, theme, done } = await setup()
+  const state = (await worker.request('settings.apply', {
+    opacity: 0.3,
+    fit: 'tile',
+    position: 'top',
+    blur: 7
+  })) as BackdropState
+  assert.deepEqual(state.settings, { enabled: true, opacity: 0.3, blur: 0, fit: 'tile', position: 'top' })
+  assert.deepEqual((await theme('dark')).background, {
+    path: 'images/default.webp',
+    opacity: 0.3,
+    size: 'tile',
+    position: 'top'
+  })
+  assert.equal(host.data().settings.opacity, 0.3)
+  assert.equal(host.data().settings.blur, undefined)
+  await assert.rejects(worker.request('settings.apply', ['bad'] as unknown as { opacity: number }), /object/)
+  await done()
+})
+
 test('choose image opens the panel', async () => {
   const { worker, done, opened } = await setup()
   const message = await worker.command('choose-image')
@@ -117,6 +141,7 @@ test('a read-only copy never writes and explains why', async () => {
   const state = (await worker.request('state.get')) as BackdropState
   assert.equal(state.writable, false)
   assert.match(String(await worker.command('toggle')), /read-only/)
+  await assert.rejects(worker.request('settings.apply', { opacity: 0.2 }), /read-only/)
   await assert.rejects(
     worker.request('upload.begin', { name: 'x', width: 800, height: 600, parts: [] }),
     /read-only/

@@ -23,6 +23,7 @@ declare module 'orca' {
     }
     'upload.commit': { input: { uploadId: string }; output: BackdropState }
     'backdrop.reset': { output: BackdropState }
+    'settings.apply': { input: Partial<BackdropSettings>; output: BackdropState }
   }
   interface PluginPanelEvents {
     'state.changed': BackdropState

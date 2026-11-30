@@ -19,7 +19,7 @@
         <div class="drop-hint" id="drop-hint">Drop an image to use it</div>
       </section>
 
-      <p class="caption" id="caption">Loading…</p>
+      <p class="caption" id="caption"></p>
 
       <div class="actions" id="actions">
         <button type="button" class="primary" id="choose">Choose image</button>
@@ -56,6 +56,12 @@
           <span>Position</span>
           <select id="position"></select>
         </label>
+
+        <div class="pending" id="pending">
+          <span class="pending-text" id="pending-text">No changes to apply</span>
+          <button type="button" id="revert">Revert</button>
+          <button type="submit" class="primary" id="apply">Apply</button>
+        </div>
       </form>
 
       <details class="help" open>
@@ -65,7 +71,7 @@
           <li>In Settings, Terminal, set <strong>Background opacity</strong> below 100%. Around 80% keeps text crisp.</li>
         </ol>
         <p class="help-note">Orca paints the image behind terminals and agent chats. Sidebars, editors and settings pages stay opaque, so they stay readable.</p>
-        <p>After you choose a new image, change the blur or reset, press <strong>Ctrl+Shift+R</strong> (Force Reload, Cmd+Shift+R on macOS) once. Orca keeps showing the previous image until its window reloads. Opacity, fit, position and the on and off switch apply right away.</p>
+        <p>After you choose a new image, change the blur or reset, press <strong>Ctrl+Shift+R</strong> (Force Reload, Cmd+Shift+R on macOS) once. Orca keeps showing the previous image until its window reloads. Opacity, fit, position and the on and off switch take effect as soon as you press Apply.</p>
       </details>
     </main>
     <script type="module" src="panel.ts"></script>

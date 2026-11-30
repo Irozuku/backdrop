@@ -1,3 +1,4 @@
+import type { BackdropSettings } from '../src/backdrop'
 import type { BackdropState } from '../src/protocol'
 import { BLUR_LEVELS, renderAll, toBase64 } from './render'
 
@@ -18,6 +19,42 @@ const DEFAULT_IMAGE_URL = new URL('../images/default.webp', document.baseURI).hr
 const DEFAULT_IMAGE_SIZE = { width: 2560, height: 1600 }
 const RELOAD_KEYS = /Mac/i.test(navigator.platform) ? 'Cmd+Shift+R' : 'Ctrl+Shift+R'
 const REPAINT_HINT = `Press ${RELOAD_KEYS} (Force Reload) once so Orca repaints the new image.`
+const STATE_KEY = 'backdrop.state'
+const DRAFT_KEY = 'backdrop.draft'
+const STATUS_KEY = 'backdrop.status'
+const SCROLL_KEY = 'backdrop.scroll'
+const STATUS_TTL_MS = 30_000
+
+type StorageKind = 'localStorage' | 'sessionStorage'
+
+function storageArea(kind: StorageKind): Storage | null {
+  try {
+    return window[kind]
+  } catch {
+    return null
+  }
+}
+
+function readStored<T>(kind: StorageKind, key: string): T | null {
+  try {
+    const raw = storageArea(kind)?.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function writeStored(kind: StorageKind, key: string, value: unknown): void {
+  try {
+    if (value === null) {
+      storageArea(kind)?.removeItem(key)
+    } else {
+      storageArea(kind)?.setItem(key, JSON.stringify(value))
+    }
+  } catch {
+    return
+  }
+}
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -43,13 +80,23 @@ const opacityValue = element<HTMLOutputElement>('opacity-value')
 const blurSelect = element<HTMLSelectElement>('blur')
 const fitGroup = element<HTMLElement>('fit')
 const positionSelect = element<HTMLSelectElement>('position')
+const pendingBar = element<HTMLElement>('pending')
+const pendingText = element<HTMLElement>('pending-text')
+const applyButton = element<HTMLButtonElement>('apply')
+const revertButton = element<HTMLButtonElement>('revert')
 
 let state: BackdropState | null = null
+let draft: BackdropSettings | null = null
 let busy = false
+
+function sameSettings(left: BackdropSettings, right: BackdropSettings): boolean {
+  return (Object.keys(left) as (keyof BackdropSettings)[]).every((key) => left[key] === right[key])
+}
 
 function setStatus(text: string, error = false): void {
   statusLine.textContent = text
   statusLine.classList.toggle('error', error)
+  writeStored('sessionStorage', STATUS_KEY, text ? { text, error, at: Date.now() } : null)
 }
 
 function describeError(error: unknown): string {
@@ -59,7 +106,20 @@ function describeError(error: unknown): string {
   return String(error)
 }
 
-function segmented(container: HTMLElement, options: readonly (readonly [string, string])[], key: string): void {
+function setDraft(next: BackdropSettings | null): void {
+  draft = next && state && !sameSettings(next, state.settings) ? next : null
+  writeStored('sessionStorage', DRAFT_KEY, draft)
+}
+
+function stage<K extends keyof BackdropSettings>(key: K, value: BackdropSettings[K]): void {
+  if (!state?.writable) {
+    return
+  }
+  setDraft({ ...(draft ?? state.settings), [key]: value })
+  paint()
+}
+
+function segmented(container: HTMLElement, options: readonly (readonly [string, string])[]): void {
   for (const [value, label] of options) {
     const button = document.createElement('button')
     button.type = 'button'
@@ -68,7 +128,7 @@ function segmented(container: HTMLElement, options: readonly (readonly [string, 
     button.setAttribute('role', 'radio')
     button.setAttribute('aria-checked', 'false')
     button.addEventListener('click', () => {
-      void saveSetting(key, value)
+      stage('fit', value as BackdropSettings['fit'])
     })
     container.append(button)
   }
@@ -89,9 +149,12 @@ function sizeFor(fit: string, width: number): string {
   return fit
 }
 
-function render(next: BackdropState): void {
-  state = next
-  const { settings, image, thumbnail, writable } = next
+function paint(): void {
+  if (!state) {
+    return
+  }
+  const { image, thumbnail, writable } = state
+  const settings = draft ?? state.settings
   const source = thumbnail ?? DEFAULT_IMAGE_URL
   const imageSize = image ?? DEFAULT_IMAGE_SIZE
   previewImage.style.backgroundImage = `url(${JSON.stringify(source)})`
@@ -103,9 +166,7 @@ function render(next: BackdropState): void {
   preview.style.setProperty('--veil-opacity', String(settings.opacity))
   preview.classList.toggle('off', !settings.enabled)
 
-  caption.textContent = image
-    ? `${image.name} · ${image.width}×${image.height}`
-    : 'Built-in image'
+  caption.textContent = image ? `${image.name} · ${image.width}×${image.height}` : 'Built-in image'
   caption.title = caption.textContent
 
   enabledInput.checked = settings.enabled
@@ -118,24 +179,49 @@ function render(next: BackdropState): void {
   chooseButton.disabled = busy || !writable
   resetButton.disabled = busy || !writable
   controls.classList.toggle('disabled', !writable)
-  for (const control of controls.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input, select, button')) {
-    control.disabled = !writable
+  for (const control of controls.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(
+    'input, select, .segmented button'
+  )) {
+    control.disabled = !writable || busy
   }
+  pendingBar.hidden = !writable
+  pendingBar.classList.toggle('dirty', draft !== null)
+  pendingText.textContent = draft ? 'Changes not applied yet' : 'No changes to apply'
+  applyButton.disabled = busy || draft === null
+  revertButton.disabled = busy || draft === null
   readOnlyNotice.hidden = writable
   readOnlyNotice.textContent = writable
     ? ''
     : 'This copy of Backdrop was installed from a catalog or Git, and Orca keeps installed plugins read-only. It shows the built-in image. To use your own image and settings, clone the Backdrop repository and add the folder under Settings, Plugins, Development folders.'
   panel.setAttribute('aria-busy', String(busy))
+  panel.classList.add('ready')
 }
 
-async function saveSetting(key: string, value: string | number | boolean): Promise<void> {
-  if (!state?.writable) {
+function render(next: BackdropState): void {
+  state = next
+  setDraft(draft)
+  writeStored('localStorage', STATE_KEY, next)
+  paint()
+}
+
+async function apply(): Promise<void> {
+  if (busy || !draft || !state?.writable) {
     return
   }
+  const pending = draft
+  const blurChanged = pending.blur !== state.settings.blur
+  busy = true
+  paint()
   try {
-    await orca.settings.set(key, value)
+    const next = await orca.plugin.request('settings.apply', pending)
+    busy = false
+    setDraft(null)
+    render(next)
+    setStatus(blurChanged && next.settings.enabled ? `Applied. ${REPAINT_HINT}` : 'Applied.')
   } catch (error) {
-    setStatus(`Could not save: ${describeError(error)}`, true)
+    busy = false
+    paint()
+    setStatus(`Could not apply: ${describeError(error)}`, true)
   }
 }
 
@@ -144,9 +230,7 @@ async function upload(file: File): Promise<void> {
     return
   }
   busy = true
-  if (state) {
-    render(state)
-  }
+  paint()
   setStatus('Reading the image…')
   try {
     const bitmap = await createImageBitmap(file).catch(() => {
@@ -181,12 +265,10 @@ async function upload(file: File): Promise<void> {
     const next = await orca.plugin.request('upload.commit', { uploadId: begin.uploadId }, { timeoutMs: 60_000 })
     busy = false
     render(next)
-    setStatus(next.settings.enabled ? `Saved. ${REPAINT_HINT}` : 'Saved. Turn on Show the image to see it.')
+    setStatus(next.settings.enabled ? `Saved. ${REPAINT_HINT}` : 'Saved. Turn on Show the image and press Apply to see it.')
   } catch (error) {
     busy = false
-    if (state) {
-      render(state)
-    }
+    paint()
     setStatus(describeError(error), true)
   }
 }
@@ -194,7 +276,7 @@ async function upload(file: File): Promise<void> {
 BLUR_LEVELS.forEach((level, index) => {
   blurSelect.append(new Option(BLUR_LABELS[index] ?? String(level), String(level)))
 })
-segmented(fitGroup, FITS, 'fit')
+segmented(fitGroup, FITS)
 for (const [value, label] of POSITIONS) {
   positionSelect.append(new Option(label, value))
 }
@@ -216,6 +298,7 @@ resetButton.addEventListener('click', async () => {
     return
   }
   try {
+    setDraft(null)
     render(await orca.plugin.request('backdrop.reset'))
     setStatus(`Back to the built-in image and default settings. ${REPAINT_HINT}`)
   } catch (error) {
@@ -224,31 +307,30 @@ resetButton.addEventListener('click', async () => {
 })
 
 enabledInput.addEventListener('change', () => {
-  void saveSetting('enabled', enabledInput.checked)
+  stage('enabled', enabledInput.checked)
 })
 
 opacityInput.addEventListener('input', () => {
-  opacityValue.textContent = `${opacityInput.value}%`
-  preview.style.setProperty('--veil-opacity', String(Number(opacityInput.value) / 100))
+  stage('opacity', Number(opacityInput.value) / 100)
 })
 
-opacityInput.addEventListener('change', () => {
-  void saveSetting('opacity', Number(opacityInput.value) / 100)
-})
-
-blurSelect.addEventListener('change', async () => {
-  await saveSetting('blur', Number(blurSelect.value))
-  if (!statusLine.classList.contains('error')) {
-    setStatus(`Blur saved. ${REPAINT_HINT}`)
-  }
+blurSelect.addEventListener('change', () => {
+  stage('blur', Number(blurSelect.value))
 })
 
 positionSelect.addEventListener('change', () => {
-  void saveSetting('position', positionSelect.value)
+  stage('position', positionSelect.value as BackdropSettings['position'])
+})
+
+revertButton.addEventListener('click', () => {
+  setDraft(null)
+  paint()
+  setStatus('')
 })
 
 controls.addEventListener('submit', (event) => {
   event.preventDefault()
+  void apply()
 })
 
 for (const type of ['dragenter', 'dragover'] as const) {
@@ -275,11 +357,30 @@ panel.addEventListener('drop', (event) => {
   }
 })
 
-new ResizeObserver(() => {
-  if (state) {
-    render(state)
-  }
-}).observe(preview)
+new ResizeObserver(() => paint()).observe(preview)
+
+let scrollFrame = 0
+window.addEventListener('scroll', () => {
+  cancelAnimationFrame(scrollFrame)
+  scrollFrame = requestAnimationFrame(() => writeStored('sessionStorage', SCROLL_KEY, window.scrollY))
+})
+
+const cached = readStored<BackdropState>('localStorage', STATE_KEY)
+if (cached?.settings) {
+  state = cached
+  draft = readStored<BackdropSettings>('sessionStorage', DRAFT_KEY)
+  render(cached)
+}
+const savedStatus = readStored<{ text: string; error: boolean; at: number }>('sessionStorage', STATUS_KEY)
+if (savedStatus && Date.now() - savedStatus.at < STATUS_TTL_MS) {
+  statusLine.textContent = savedStatus.text
+  statusLine.classList.toggle('error', savedStatus.error)
+}
+const savedScroll = readStored<number>('sessionStorage', SCROLL_KEY)
+if (typeof savedScroll === 'number' && savedScroll > 0) {
+  window.scrollTo(0, savedScroll)
+}
+setTimeout(() => panel.classList.add('ready'), 1500)
 
 orca.plugin.on('state.changed', (next) => {
   if (!busy) {
@@ -290,8 +391,12 @@ orca.plugin.on('state.changed', (next) => {
 orca.plugin
   .request('state.get')
   .then((next) => {
+    if (!draft) {
+      draft = readStored<BackdropSettings>('sessionStorage', DRAFT_KEY)
+    }
     render(next)
   })
   .catch((error) => {
+    panel.classList.add('ready')
     setStatus(`Backdrop could not start: ${describeError(error)}`, true)
   })

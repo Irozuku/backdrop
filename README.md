@@ -46,8 +46,12 @@ most 2 MB, the limit Orca sets for theme backgrounds.
 ## Settings
 
 Change these in the Backdrop panel or on Backdrop's page in Orca's **Settings → Plugins**.
-Opacity, fit, position and the on and off switch apply right away; a new blur level needs a Force
-Reload, like a new image.
+
+In the panel, the preview follows the controls as you change them, and nothing is saved until you
+press **Apply** (or **Revert** to drop the changes). Apply saves everything at once, because each
+save makes Orca reload the plugin's folder, panel included. Changes made in Orca's Settings are
+grouped and saved a moment later. Opacity, fit, position and the on and off switch reach the
+window as soon as they are saved; a new blur level needs a Force Reload, like a new image.
 
 | Setting                   | Values                                       | Default |
 | ------------------------- | -------------------------------------------- | ------- |

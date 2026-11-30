@@ -36,6 +36,10 @@ body {
   min-height: 100vh;
 }
 
+.panel:not(.ready) {
+  visibility: hidden;
+}
+
 .panel.dragging .drop-hint {
   opacity: 1;
 }
@@ -323,4 +327,37 @@ select {
 
 .help .help-note {
   margin-bottom: 8px;
+}
+
+.pending {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--orca-border);
+  background: var(--orca-background);
+}
+
+.pending-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--orca-muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pending.dirty .pending-text {
+  color: var(--orca-foreground);
+}
+
+.pending button.primary {
+  flex: 0 0 auto;
+}
+
+.pending[hidden] {
+  display: none;
 }
