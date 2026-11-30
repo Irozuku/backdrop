@@ -38,7 +38,7 @@ const controls = element<HTMLFormElement>('controls')
 const enabledInput = element<HTMLInputElement>('enabled')
 const opacityInput = element<HTMLInputElement>('opacity')
 const opacityValue = element<HTMLOutputElement>('opacity-value')
-const blurGroup = element<HTMLElement>('blur')
+const blurSelect = element<HTMLSelectElement>('blur')
 const fitGroup = element<HTMLElement>('fit')
 const positionSelect = element<HTMLSelectElement>('position')
 
@@ -66,7 +66,7 @@ function segmented(container: HTMLElement, options: readonly (readonly [string, 
     button.setAttribute('role', 'radio')
     button.setAttribute('aria-checked', 'false')
     button.addEventListener('click', () => {
-      void saveSetting(key, key === 'blur' ? Number(value) : value)
+      void saveSetting(key, value)
     })
     container.append(button)
   }
@@ -109,7 +109,7 @@ function render(next: BackdropState): void {
   enabledInput.checked = settings.enabled
   opacityInput.value = String(Math.round(settings.opacity * 100))
   opacityValue.textContent = `${Math.round(settings.opacity * 100)}%`
-  selectSegment(blurGroup, String(settings.blur))
+  blurSelect.value = String(settings.blur)
   selectSegment(fitGroup, settings.fit)
   positionSelect.value = settings.position
 
@@ -189,11 +189,9 @@ async function upload(file: File): Promise<void> {
   }
 }
 
-segmented(
-  blurGroup,
-  BLUR_LEVELS.map((level, index) => [String(level), BLUR_LABELS[index] ?? String(level)] as const),
-  'blur'
-)
+BLUR_LEVELS.forEach((level, index) => {
+  blurSelect.append(new Option(BLUR_LABELS[index] ?? String(level), String(level)))
+})
 segmented(fitGroup, FITS, 'fit')
 for (const [value, label] of POSITIONS) {
   positionSelect.append(new Option(label, value))
@@ -234,6 +232,10 @@ opacityInput.addEventListener('input', () => {
 
 opacityInput.addEventListener('change', () => {
   void saveSetting('opacity', Number(opacityInput.value) / 100)
+})
+
+blurSelect.addEventListener('change', () => {
+  void saveSetting('blur', Number(blurSelect.value))
 })
 
 positionSelect.addEventListener('change', () => {
