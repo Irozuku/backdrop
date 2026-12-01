@@ -251,7 +251,6 @@ input[type='checkbox']::after {
   height: 14px;
   border-radius: 50%;
   background: var(--orca-background);
-  transition: transform 120ms ease;
 }
 
 input[type='checkbox']:checked {
