@@ -6,6 +6,7 @@ import {
   isInstalledCopy,
   normalizeImage,
   normalizeSettings,
+  readPalette,
   themeFile
 } from './backdrop'
 
@@ -27,7 +28,9 @@ test('fills missing settings with defaults and clamps opacity', () => {
     opacity: 1,
     blur: 0,
     fit: 'cover',
-    position: 'top'
+    position: 'top',
+    darkColors: '',
+    lightColors: ''
   })
   assert.equal(normalizeSettings({ opacity: 0 }).opacity, 0.05)
 })
@@ -63,4 +66,28 @@ test('tells installed copies from development folders', () => {
   assert.equal(isInstalledCopy('c:\\users\\ME\\appdata\\roaming\\ORCA\\plugins\\x.y\\v', userData, 'win32'), true)
   assert.equal(isInstalledCopy(`/home/me/.config/orca/plugins/x.y/${'b'.repeat(32)}`, undefined, 'linux'), true)
   assert.equal(isInstalledCopy('/home/me/backdrop', '/home/me/.config/orca', 'linux'), false)
+})
+
+test('reads another theme as a palette only when it fits the slot', () => {
+  const night = JSON.stringify({
+    base: 'dark',
+    tokens: { '--background': '#1a1b26', '--foreground': '#c0caf5', 'bad key': 'red' },
+    tokenColors: [{ scope: 'comment', settings: { foreground: '#565f89' } }]
+  })
+  assert.deepEqual(readPalette(night, 'dark')?.tokens, { '--background': '#1a1b26', '--foreground': '#c0caf5' })
+  assert.equal(readPalette(night, 'light'), null)
+  assert.equal(readPalette('{"base":"dark","tokens":{"--background":"#000"}}', 'dark'), null)
+  assert.equal(readPalette('not json', 'dark'), null)
+})
+
+test('keeps a borrowed theme under the 16 KiB limit', () => {
+  const tokens = { '--background': '#1a1b26', '--foreground': '#c0caf5' }
+  const huge = Array.from({ length: 400 }, (_, index) => ({ scope: `scope.${index}.with.a.long.name`, settings: { foreground: '#123456' } }))
+  const file = JSON.parse(themeFile('dark', DEFAULT_SETTINGS, DEFAULT_IMAGE, { tokens, tokenColors: huge }))
+  assert.deepEqual(file.tokens, tokens)
+  assert.equal(file.tokenColors, undefined)
+  const small = JSON.parse(themeFile('dark', DEFAULT_SETTINGS, null, { tokens, tokenColors: huge.slice(0, 2) }))
+  assert.equal(small.tokenColors.length, 2)
+  assert.equal(normalizeSettings({ darkColors: 'not a ref', lightColors: 'vale-c.tokyonight/day' }).lightColors, 'vale-c.tokyonight/day')
+  assert.equal(normalizeSettings({ darkColors: 'not a ref' }).darkColors, '')
 })

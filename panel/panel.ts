@@ -80,6 +80,12 @@ const opacityValue = element<HTMLOutputElement>('opacity-value')
 const blurSelect = element<HTMLSelectElement>('blur')
 const fitGroup = element<HTMLElement>('fit')
 const positionSelect = element<HTMLSelectElement>('position')
+const colorSelects = {
+  dark: element<HTMLSelectElement>('dark-colors'),
+  light: element<HTMLSelectElement>('light-colors')
+}
+const colorsNote = element<HTMLElement>('colors-note')
+const COLORS_NOTE = colorsNote.textContent ?? ''
 const pendingBar = element<HTMLElement>('pending')
 const pendingText = element<HTMLElement>('pending-text')
 const applyButton = element<HTMLButtonElement>('apply')
@@ -149,6 +155,21 @@ function sizeFor(fit: string, width: number): string {
   return fit
 }
 
+function fillColors(base: 'dark' | 'light', current: string): void {
+  const select = colorSelects[base]
+  const choices = state?.themes?.[base] ?? []
+  const options: [string, string][] = [['', 'Orca default'], ...choices.map(({ ref, label }): [string, string] => [ref, label])]
+  if (current && !choices.some(({ ref }) => ref === current)) {
+    options.push([current, `Not installed: ${current}`])
+  }
+  const signature = JSON.stringify(options)
+  if (select.dataset.signature !== signature) {
+    select.replaceChildren(...options.map(([value, label]) => new Option(label, value)))
+    select.dataset.signature = signature
+  }
+  select.value = current
+}
+
 function paint(): void {
   if (!state) {
     return
@@ -175,6 +196,13 @@ function paint(): void {
   blurSelect.value = String(settings.blur)
   selectSegment(fitGroup, settings.fit)
   positionSelect.value = settings.position
+  fillColors('dark', settings.darkColors ?? '')
+  fillColors('light', settings.lightColors ?? '')
+  const missing = state.missingColors ?? []
+  colorsNote.classList.toggle('warning', missing.length > 0)
+  colorsNote.textContent = missing.length
+    ? `The ${missing.join(' and ')} theme you picked is not installed, so Backdrop uses Orca's default colors there.`
+    : COLORS_NOTE
 
   chooseButton.disabled = busy || !writable
   resetButton.disabled = busy || !writable
@@ -320,6 +348,14 @@ blurSelect.addEventListener('change', () => {
 
 positionSelect.addEventListener('change', () => {
   stage('position', positionSelect.value as BackdropSettings['position'])
+})
+
+colorSelects.dark.addEventListener('change', () => {
+  stage('darkColors', colorSelects.dark.value)
+})
+
+colorSelects.light.addEventListener('change', () => {
+  stage('lightColors', colorSelects.light.value)
 })
 
 revertButton.addEventListener('click', () => {

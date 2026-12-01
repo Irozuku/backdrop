@@ -8,7 +8,16 @@ export type BackdropSettings = {
   blur: number
   fit: Fit
   position: Position
+  darkColors: string
+  lightColors: string
 }
+
+export type Palette = {
+  tokens: Record<string, string>
+  tokenColors?: unknown[]
+}
+
+export type ThemeChoice = { ref: string; label: string }
 
 export type ImageRecord = {
   id: string
@@ -26,13 +35,25 @@ export const POSITIONS: readonly Position[] = ['center', 'top', 'bottom', 'left'
 export const DEFAULT_IMAGE = 'images/default.webp'
 export const STATE_DIR = '.orca/backdrop'
 export const MAX_IMAGE_BYTES = 2048 * 1024
+export const MAX_THEME_BYTES = 16 * 1024
+export const THEME_REF_PATTERN = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*\/[A-Za-z0-9._-]{1,128}$/
 
 export const DEFAULT_SETTINGS: BackdropSettings = {
   enabled: true,
   opacity: 0.5,
   blur: 0,
   fit: 'cover',
-  position: 'center'
+  position: 'center',
+  darkColors: '',
+  lightColors: ''
+}
+
+export function colorsKey(base: Base): 'darkColors' | 'lightColors' {
+  return base === 'dark' ? 'darkColors' : 'lightColors'
+}
+
+function themeRef(value: unknown): string {
+  return typeof value === 'string' && THEME_REF_PATTERN.test(value) ? value : ''
 }
 
 export function themePath(base: Base): string {
@@ -53,8 +74,36 @@ export function normalizeSettings(raw: unknown): BackdropSettings {
     opacity: Math.round(opacity * 100) / 100,
     blur: pick(source.blur, BLUR_LEVELS as readonly number[], DEFAULT_SETTINGS.blur),
     fit: pick(source.fit, FITS, DEFAULT_SETTINGS.fit),
-    position: pick(source.position, POSITIONS, DEFAULT_SETTINGS.position)
+    position: pick(source.position, POSITIONS, DEFAULT_SETTINGS.position),
+    darkColors: themeRef(source.darkColors),
+    lightColors: themeRef(source.lightColors)
   }
+}
+
+export function readPalette(text: string, base: Base): Palette | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null
+  }
+  const theme = parsed as Record<string, unknown>
+  if (theme.base !== base || typeof theme.tokens !== 'object' || theme.tokens === null) {
+    return null
+  }
+  const tokens: Record<string, string> = {}
+  for (const [key, value] of Object.entries(theme.tokens as Record<string, unknown>)) {
+    if (/^--[a-z0-9-]{1,64}$/.test(key) && typeof value === 'string' && value.length <= 200) {
+      tokens[key] = value
+    }
+  }
+  if (!tokens['--background'] || !tokens['--foreground']) {
+    return null
+  }
+  return Array.isArray(theme.tokenColors) ? { tokens, tokenColors: theme.tokenColors } : { tokens }
 }
 
 export function normalizeImage(raw: unknown): ImageRecord | null {
@@ -181,11 +230,19 @@ const TOKENS: Record<Base, Record<string, string>> = {
   }
 }
 
-export function themeFile(base: Base, settings: BackdropSettings, path: string | null): string {
+function serializeTheme(
+  base: Base,
+  settings: BackdropSettings,
+  path: string | null,
+  palette: Palette | null
+): string {
   const theme: Record<string, unknown> = {
     schemaVersion: 1,
     base,
-    tokens: TOKENS[base]
+    tokens: palette?.tokens ?? TOKENS[base]
+  }
+  if (palette?.tokenColors) {
+    theme.tokenColors = palette.tokenColors
   }
   if (path) {
     theme.background = {
@@ -196,6 +253,29 @@ export function themeFile(base: Base, settings: BackdropSettings, path: string |
     }
   }
   return `${JSON.stringify(theme, null, 2)}\n`
+}
+
+function fitsThemeLimit(text: string): boolean {
+  return new TextEncoder().encode(text).length <= MAX_THEME_BYTES
+}
+
+export function themeFile(
+  base: Base,
+  settings: BackdropSettings,
+  path: string | null,
+  palette: Palette | null = null
+): string {
+  if (palette) {
+    const full = serializeTheme(base, settings, path, palette)
+    if (fitsThemeLimit(full)) {
+      return full
+    }
+    const plain = serializeTheme(base, settings, path, { tokens: palette.tokens })
+    if (fitsThemeLimit(plain)) {
+      return plain
+    }
+  }
+  return serializeTheme(base, settings, path, null)
 }
 
 export function isInstalledCopy(

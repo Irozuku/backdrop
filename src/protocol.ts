@@ -1,4 +1,4 @@
-import type { BackdropSettings } from './backdrop'
+import type { Base, BackdropSettings, ThemeChoice } from './backdrop'
 
 export type BackdropState = {
   settings: BackdropSettings
@@ -6,6 +6,8 @@ export type BackdropState = {
   thumbnail: string | null
   applied: string | null
   writable: boolean
+  themes: Record<Base, ThemeChoice[]>
+  missingColors: Base[]
 }
 
 export type UploadPart = { part: string; type: string; size: number }

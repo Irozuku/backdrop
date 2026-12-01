@@ -132,6 +132,24 @@
         "default": "center",
         "enum": ["center", "top", "bottom", "left", "right"],
         "enumLabels": ["Center", "Top", "Bottom", "Left", "Right"]
+      },
+      {
+        "key": "darkColors",
+        "title": "Dark colors from",
+        "description": "Another installed dark theme whose colors Backdrop Dark copies, as plugin-key/theme-id. Empty keeps Orca's default colors. Easiest to pick in the Backdrop panel.",
+        "type": "string",
+        "default": "",
+        "maxLength": 200,
+        "placeholder": "publisher.plugin/theme-id"
+      },
+      {
+        "key": "lightColors",
+        "title": "Light colors from",
+        "description": "Another installed light theme whose colors Backdrop Light copies, as plugin-key/theme-id. Empty keeps Orca's default colors. Easiest to pick in the Backdrop panel.",
+        "type": "string",
+        "default": "",
+        "maxLength": 200,
+        "placeholder": "publisher.plugin/theme-id"
       }
     ]
   }

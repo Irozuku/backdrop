@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startBackdrop } from './worker'
@@ -8,7 +8,37 @@ import type { BackdropState } from './protocol'
 
 const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(40, 7)])
 
-async function setup(writable = true) {
+const NIGHT = {
+  schemaVersion: 1,
+  base: 'dark',
+  tokens: { '--background': '#1a1b26', '--foreground': '#c0caf5', '--primary': '#7aa2f7' },
+  tokenColors: [{ scope: 'comment', settings: { foreground: '#565f89' } }]
+}
+
+async function makePluginsDir(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'backdrop-plugins-'))
+  const hash = 'a'.repeat(64)
+  const root = join(dir, 'vale-c.tokyonight', hash)
+  await mkdir(join(root, 'themes'), { recursive: true })
+  await writeFile(join(dir, 'vale-c.tokyonight', 'current'), hash)
+  await writeFile(
+    join(root, 'orca-plugin.json'),
+    JSON.stringify({
+      name: 'Tokyo Night for Orca',
+      contributes: {
+        themes: [
+          { id: 'night', title: 'Tokyo Night', path: 'themes/night.json' },
+          { id: 'escape', title: 'Escape', path: '../../outside.json' }
+        ]
+      }
+    })
+  )
+  await writeFile(join(root, 'themes', 'night.json'), JSON.stringify(NIGHT))
+  await writeFile(join(dir, 'outside.json'), JSON.stringify(NIGHT))
+  return dir
+}
+
+async function setup(writable = true, pluginsDir: string | null = null) {
   const root = await mkdtemp(join(tmpdir(), 'backdrop-test-'))
   const host = mockHost({ settings: {} })
   let opened = 0
@@ -19,6 +49,7 @@ async function setup(writable = true) {
         running = startBackdrop(orca, {
           root,
           writable,
+          pluginsDir,
           openPanel: async () => {
             opened += 1
             return true
@@ -115,7 +146,15 @@ test('apply saves every changed setting and updates both themes', async () => {
     position: 'top',
     blur: 7
   })) as BackdropState
-  assert.deepEqual(state.settings, { enabled: true, opacity: 0.3, blur: 0, fit: 'tile', position: 'top' })
+  assert.deepEqual(state.settings, {
+    enabled: true,
+    opacity: 0.3,
+    blur: 0,
+    fit: 'tile',
+    position: 'top',
+    darkColors: '',
+    lightColors: ''
+  })
   assert.deepEqual((await theme('dark')).background, {
     path: 'images/default.webp',
     opacity: 0.3,
@@ -126,6 +165,29 @@ test('apply saves every changed setting and updates both themes', async () => {
   assert.equal(host.data().settings.blur, undefined)
   await assert.rejects(worker.request('settings.apply', ['bad'] as unknown as { opacity: number }), /object/)
   await done()
+})
+
+test('lists installed themes and copies the picked one into its slot', async () => {
+  const pluginsDir = await makePluginsDir()
+  const { worker, theme, done } = await setup(true, pluginsDir)
+  const first = (await worker.request('state.get')) as BackdropState
+  assert.deepEqual(first.themes, {
+    dark: [{ ref: 'vale-c.tokyonight/night', label: 'Tokyo Night (Tokyo Night for Orca)' }],
+    light: []
+  })
+  const state = (await worker.request('settings.apply', {
+    darkColors: 'vale-c.tokyonight/night',
+    lightColors: 'vale-c.tokyonight/night'
+  })) as BackdropState
+  const dark = await theme('dark')
+  assert.deepEqual(dark.tokens, NIGHT.tokens)
+  assert.deepEqual(dark.tokenColors, NIGHT.tokenColors)
+  assert.equal(dark.background.path, 'images/default.webp')
+  const light = await theme('light')
+  assert.equal(light.tokens['--background'], '#ffffff')
+  assert.deepEqual(state.missingColors, ['light'])
+  await done()
+  await rm(pluginsDir, { recursive: true, force: true })
 })
 
 test('choose image opens the panel', async () => {

@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   BASES,
+  colorsKey,
   BLUR_LEVELS,
   DEFAULT_SETTINGS,
   MAX_IMAGE_BYTES,
@@ -19,11 +20,13 @@ import {
   type BackdropSettings,
   type ImageRecord
 } from './backdrop'
+import { listInstalledThemes } from './installed-themes'
 import type { BackdropState, UploadPart } from './protocol'
 
 export type BackdropOptions = {
   root: string
   writable: boolean
+  pluginsDir: string | null
   openPanel: () => Promise<boolean>
 }
 
@@ -180,18 +183,27 @@ export function startBackdrop(orca: OrcaWorkerApi, options: BackdropOptions): { 
     const settings = normalizeSettings(await orca.settings.get())
     const image = await loadImage()
     const applied = imagePathFor(settings, image)
+    const installed = await listInstalledThemes(options.pluginsDir)
+    const paletteFor = (base: (typeof BASES)[number]) => {
+      const ref = settings[colorsKey(base)]
+      return ref ? (installed.find((theme) => theme.ref === ref && theme.base === base)?.palette ?? null) : null
+    }
     if (writable) {
       for (const base of BASES) {
-        await writeIfChanged(themePath(base), themeFile(base, settings, applied))
+        await writeIfChanged(themePath(base), themeFile(base, settings, applied, paletteFor(base)))
       }
     }
     await updateStatusBar(settings)
+    const choices = (base: (typeof BASES)[number]) =>
+      installed.filter((theme) => theme.base === base).map(({ ref, label }) => ({ ref, label }))
     const state: BackdropState = {
       settings,
       image: image ? { name: image.name, width: image.width, height: image.height } : null,
       thumbnail: await thumbnailFor(image),
       applied: writable ? applied : null,
-      writable
+      writable,
+      themes: { dark: choices('dark'), light: choices('light') },
+      missingColors: BASES.filter((base) => settings[colorsKey(base)] !== '' && !paletteFor(base))
     }
     orca.panels.post('state.changed', state)
     return state
@@ -438,6 +450,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   running = startBackdrop(orca, {
     root,
     writable: !isInstalledCopy(root, process.env.ORCA_USER_DATA_PATH),
+    pluginsDir: process.env.ORCA_USER_DATA_PATH ? join(process.env.ORCA_USER_DATA_PATH, 'plugins') : null,
     openPanel: openPanelWithCli(root)
   })
 }

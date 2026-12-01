@@ -361,3 +361,30 @@ select {
 .pending[hidden] {
   display: none;
 }
+
+.colors {
+  gap: 10px;
+}
+
+.stacked-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stacked-field select {
+  width: 100%;
+  min-width: 0;
+}
+
+.field-note {
+  margin: 0;
+  color: var(--orca-muted-foreground);
+  font-size: 12px;
+}
+
+.field-note.warning {
+  color: var(--orca-destructive, #e5484d);
+}
+
