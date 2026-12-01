@@ -60,6 +60,23 @@ window as soon as they are saved; a new blur level needs a Force Reload, like a 
 | Blur                      | None, Soft, Medium, Strong, Heavy            | None    |
 | Fit                       | Cover, Contain, Tile                         | Cover   |
 | Position                  | Center, Top, Bottom, Left, Right             | Center  |
+| Dark colors from          | Orca default, or any installed dark theme    | Orca default |
+| Light colors from         | Orca default, or any installed light theme   | Orca default |
+
+## Use another theme's colors
+
+Orca only shows a background image as part of a theme, and a plugin cannot add an image to
+someone else's theme. Instead, Backdrop can borrow one: in the panel's **Colors** section, pick
+any installed dark theme for Backdrop Dark and any installed light theme for Backdrop Light, then
+press **Apply**. Backdrop copies that theme's colors and code highlighting, and your image is
+tinted with its background color. You still select Backdrop Dark and Backdrop Light as your
+themes.
+
+Orca has no official way for one plugin to read another plugin's themes, so Backdrop reads them
+from Orca's installed plugins folder. If a future Orca stores them differently, or you uninstall the
+theme you picked, Backdrop falls back to Orca's default colors and the panel says so. A theme
+whose code highlighting would push the file past Orca's 16 KiB limit keeps its colors but not its
+highlighting.
 
 ## Install
 
