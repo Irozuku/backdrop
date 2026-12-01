@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "backdrop",
   "name": "Backdrop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Sets an image as a background (wallpaper) behind Orca's terminals and agent chats, tinted to match the light or dark theme. Installs from the directory show the built-in image; to use your own, load Backdrop from a folder.",
   "author": {
     "name": "Irozuku",
