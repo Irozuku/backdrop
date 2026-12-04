@@ -418,6 +418,14 @@ if (typeof savedScroll === 'number' && savedScroll > 0) {
 }
 setTimeout(() => panel.classList.add('ready'), 1500)
 
+// Orca turns on reduced visual effects, and drops the theme background, whenever the OS asks for reduced transparency.
+const transparencyOff = matchMedia('(prefers-reduced-transparency: reduce)')
+const showTransparencyNotice = (): void => {
+  element<HTMLElement>('transparency-off').hidden = !transparencyOff.matches
+}
+showTransparencyNotice()
+transparencyOff.addEventListener('change', showTransparencyNotice)
+
 orca.plugin.on('state.changed', (next) => {
   if (!busy) {
     render(next)
