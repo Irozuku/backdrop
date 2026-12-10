@@ -114,6 +114,10 @@ image behind the interface is an app theme's `background`, so Backdrop is built 
 - **A new image needs a window reload.** Orca serves a theme's image at a fixed address, and the
   window keeps the picture it already loaded. After you choose an image, change the blur level or
   reset, press **Ctrl+Shift+R** (Force Reload) once. Backdrop cannot reload the window itself.
+- **System transparency must be on.** When the OS asks for reduced transparency (Windows
+  **Transparency effects** off, or macOS **Reduce transparency** on), Orca drops every theme
+  background, even with its own **Reduce visual effects** setting off. The panel says so when it
+  happens.
 - **You need the Backdrop themes selected.** A plugin cannot add an image to another theme, and
   Orca refuses background images in themes a plugin publishes at runtime.
 - **Running from a Git clone**, changing settings edits the two theme files in your working tree.
